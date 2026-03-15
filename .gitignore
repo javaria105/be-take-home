@@ -20,7 +20,8 @@ Thumbs.db
 ### Environment ###
 .env
 *.local.yml
-!application-local.yml
+application-local.yml
+application-secrets.yml
 
 ### Logs ###
 *.log
