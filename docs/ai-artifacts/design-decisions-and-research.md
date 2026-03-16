@@ -56,7 +56,7 @@ both models.
 Unified table, with `provider` and `status` discriminators. At this scale the ledger
 simplicity outweighs schema purity. Manual payments are inserted directly with
 `status=SUCCEEDED` and are unaffected. If payment complexity grows significantly
-(disputes, chargebacks, partial payments), revisiting a split model would be reasonable.
+(disputes, chargebacks, partial payments), revisiting a split model would be reasonable. In practice, extending the existing table required a MySQL-specific `DROP CHECK` constraint workaround that jOOQ's DDL parser does not support — a concrete advantage of the separate table approach that became clear during implementation.
 
 ---
 
