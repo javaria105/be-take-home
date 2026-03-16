@@ -120,6 +120,14 @@ jooq {
                         key = "defaultNameCase"
                         value = "lower"
                     }
+                    property {
+                        key = "parseIgnoreCommentStart"
+                        value = "[jooq-ignore-start]"
+                    }
+                    property {
+                        key = "parseIgnoreCommentStop"
+                        value = "[jooq-ignore-stop]"
+                    }
                 }
             }
             generate {
