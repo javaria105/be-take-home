@@ -65,10 +65,12 @@ We do **not** accept raw card numbers. We never store PAN data. Our DB only stor
 ### 3.2 PaymentIntent for charging
 
 When a tenant pays a rent charge:
-1. We create a `PaymentIntent` with `confirm: true` and the tenant's `customer_id` + `payment_method`
-2. We record a `payments` row with `provider=STRIPE` and `status=PROCESSING`
-3. Stripe calls our webhook with `payment_intent.succeeded` or `payment_intent.payment_failed`
-4. We update the payment status and (on success) mark the `RentCharge` as `PAID`
+1. We insert a `payments` row with `provider=STRIPE` and `status=INITIATED` — before calling Stripe, so a local record always exists even if the network fails
+2. We create a `PaymentIntent` with `confirm: true` and the tenant's `customer_id` + `payment_method`
+3. On success, we update the row to `status=PROCESSING` with the `stripe_payment_intent_id`
+4. On any Stripe exception, we immediately update the row to `status=FAILED` — it must never be left stranded in `INITIATED`
+5. Stripe calls our webhook with `payment_intent.succeeded` or `payment_intent.payment_failed`
+6. We update the payment status and (on success) mark the `RentCharge` as `PAID`
 
 The charge status update is **asynchronous via webhook**, not synchronous. Card payments can take seconds to confirm and we must not block or assume success.
 
@@ -410,6 +412,6 @@ New environment variables:
 
 - **Move webhook processing to SQS** using Stripe's EventBridge integration. The existing worker infrastructure makes this a natural migration.
 - **Distributed idempotency lock** via Redis to close the race window between the duplicate-payment read and write under very high concurrency.
-- **Stripe event deduplication.** Stripe can deliver the same webhook event more than once. Store processed `stripe_event_id`s in a deduplication table.
+- **Stripe event deduplication** is already implemented via the `stripe_webhook_events` table (see section 4.3). At higher scale, consider pruning old processed event records to keep the table lean.
 - **Observability.** Structured logging on all Stripe API calls and webhook events (masked), plus metrics on payment success/failure rates and webhook processing latency.
 - **Tenant-initiated retry.** Failed payments should support a retry without PM intervention. The current model supports this — a `FAILED` payment does not block a new `POST /api/credit-card-payments`.
