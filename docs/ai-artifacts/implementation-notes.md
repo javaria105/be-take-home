@@ -140,13 +140,36 @@ Running notes captured during implementation. Used to write the README and
 
 
 
-## Tests
+## Unit Tests
 
 ### Pain points
-*(fill in as you go)*
+- The original test file had `dsl: DSLContext` as a 4th constructor argument and used
+  complex jOOQ DSL mock chains (`every { dsl.select(...).from(...).join(...) }`) to mock
+  `findChargeForTenant`. This was unmockable cleanly with MockK.
+- Fix: moved `findChargeForTenant` and `updateRentChargeStatus` out of `StripeModule`
+  into `StripeDataAccess`. Now the test just mocks `dataAccess.findChargeForTenant(...)`
+  returning a `RentCharge` directly — no DSL chains needed.
+- Test file was accidentally created in `src/main/kotlin` instead of `src/test/kotlin`
+  on the first attempt, causing MockK imports to be unresolved. Always create test files
+  in the test source set.
 
 ### Decisions made
-*(fill in as you go)*
+- 18 unit tests covering all critical paths: card management, payment initiation (6 cases
+  including the INITIATED → FAILED crash safety guarantee), webhook lifecycle (8 cases),
+  and deduplication.
+- Tests use MockK `every { } just runs` for void methods and `answers { firstArg() }` for
+  methods that return their input — follows the existing `LedgerModuleTest.kt` patterns.
+- `TransactionHelper` is mocked to execute the block immediately:
+  `every { transactionHelper.executeWithRetry<Any>(any(), any(), any()) } answers { thirdArg<() -> Any>().invoke() }`
+  This lets tests verify the business logic inside transaction blocks without needing a
+  real DB.
+- Refactoring `StripeModule` to remove `DSLContext` dependency was the right call — the
+  module now only depends on `StripeDataAccess` and `StripeClient`, making it cleanly
+  unit testable and better structured.
+
+### What to mention in README
+- `./gradlew test` runs unit tests
+- 18 unit tests covering all critical payment paths
 
 ---
 

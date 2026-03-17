@@ -1,11 +1,15 @@
 package com.ender.takehome.stripe
 
+import com.ender.takehome.generated.tables.Leases.LEASES
 import com.ender.takehome.generated.tables.Payments.PAYMENTS
+import com.ender.takehome.generated.tables.RentCharges.RENT_CHARGES
 import com.ender.takehome.generated.tables.SavedCards.SAVED_CARDS
 import com.ender.takehome.generated.tables.StripeWebhookEvents.STRIPE_WEBHOOK_EVENTS
 import com.ender.takehome.generated.tables.Tenants.TENANTS
 import com.ender.takehome.generated.tables.records.PaymentsRecord
 import com.ender.takehome.generated.tables.records.SavedCardsRecord
+import com.ender.takehome.model.RentCharge
+import com.ender.takehome.model.RentChargeStatus
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Component
@@ -165,6 +169,40 @@ class StripeDataAccess(private val dsl: DSLContext) {
             this.stripeEventId = stripeEventId
             this.eventType = eventType
         }.store()
+    }
+
+    // --- Rent charge helpers ---
+
+    fun findChargeForTenant(rentChargeId: Long, tenantId: Long): RentCharge? =
+        dsl.select(
+            RENT_CHARGES.ID,
+            RENT_CHARGES.LEASE_ID,
+            RENT_CHARGES.AMOUNT,
+            RENT_CHARGES.STATUS,
+            RENT_CHARGES.DUE_DATE,
+            RENT_CHARGES.CREATED_AT,
+        )
+            .from(RENT_CHARGES)
+            .join(LEASES).on(LEASES.ID.eq(RENT_CHARGES.LEASE_ID))
+            .where(RENT_CHARGES.ID.eq(rentChargeId))
+            .and(LEASES.TENANT_ID.eq(tenantId))
+            .fetchOne()
+            ?.let {
+                RentCharge(
+                    id = it[RENT_CHARGES.ID]!!,
+                    leaseId = it[RENT_CHARGES.LEASE_ID]!!,
+                    amount = it[RENT_CHARGES.AMOUNT]!!,
+                    status = RentChargeStatus.valueOf(it[RENT_CHARGES.STATUS]!!),
+                    dueDate = it[RENT_CHARGES.DUE_DATE]!!,
+                    createdAt = it[RENT_CHARGES.CREATED_AT]!!.toInstant(ZoneOffset.UTC),
+                )
+            }
+
+    fun updateRentChargeStatus(rentChargeId: Long, status: RentChargeStatus) {
+        dsl.update(RENT_CHARGES)
+            .set(RENT_CHARGES.STATUS, status.name)
+            .where(RENT_CHARGES.ID.eq(rentChargeId))
+            .execute()
     }
 
     // --- Record mappers ---
