@@ -175,6 +175,8 @@ tasks.register<Test>("integrationTest") {
         includeTags("integration")
     }
     shouldRunAfter(tasks.named("test"))
+    environment("DOCKER_HOST", "unix:///Users/bashi/.docker/run/docker.sock")
+    environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")
 
     // Detect Colima or other non-default Docker socket locations
     val dockerHost = System.getenv("DOCKER_HOST")
@@ -183,6 +185,12 @@ tasks.register<Test>("integrationTest") {
         if (colimaSocket.exists()) {
             environment("DOCKER_HOST", "unix://${colimaSocket.absolutePath}")
             // Inside the Colima VM the socket is at /var/run/docker.sock
+            environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")
+        }
+    // Docker Desktop on Mac
+        val dockerDesktopSocket = file("${System.getProperty("user.home")}/.docker/run/docker.sock")
+        if (dockerDesktopSocket.exists()) {
+            environment("DOCKER_HOST", "unix://${dockerDesktopSocket.absolutePath}")
             environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")
         }
     }
