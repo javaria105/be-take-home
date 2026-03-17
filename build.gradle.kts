@@ -36,6 +36,7 @@ dependencies {
     // jOOQ
     implementation("org.jooq:jooq:3.19.16")
     implementation("org.jooq:jooq-kotlin:3.19.16")
+    implementation("com.stripe:stripe-java:26.3.0")
 
     // Kotlin
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
