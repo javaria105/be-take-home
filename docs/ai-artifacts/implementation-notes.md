@@ -167,9 +167,50 @@ Running notes captured during implementation. Used to write the README and
   module now only depends on `StripeDataAccess` and `StripeClient`, making it cleanly
   unit testable and better structured.
 
+### Integration test pain points
+- Testcontainers 1.20.x has a bug on Docker Desktop for Mac (Apple Silicon) where it
+  reads the `com.docker.desktop.address` label from the Docker daemon's `/info` response
+  and then tries to connect to the cli socket
+  (`/Users/bashi/Library/Containers/com.docker.docker/Data/docker-cli.sock`) instead of
+  the real daemon socket. The cli socket returns `Status 400` with empty Docker info,
+  causing Testcontainers to fail with "Could not find a valid Docker environment."
+- The existing `RentChargeGenerationIntegrationTest` has the same failure — confirmed
+  this is a pre-existing environment issue, not caused by new code.
+- Attempted fixes that did NOT work: switching VMM from Apple Virtualization to Docker VMM,
+  setting `DOCKER_HOST` env var, `~/.testcontainers.properties`, `testcontainers.properties`
+  in resources, `jvmArgs`, `environment()` in Gradle task.
+- Fix that worked: `StripeIntegrationTest` does NOT extend `IntegrationTestBase` — avoids
+  Testcontainers entirely by connecting directly to the MySQL already running via
+  `docker-compose`. Uses `@SpringBootTest` with inline `properties` to override the H2
+  datasource in the integration test `application.yml` with the real MySQL connection.
+- The `application-stripetest.yml` profile approach did not work because the base
+  `application.yml` in the integration test source set takes precedence. Inline
+  `properties` in the `@SpringBootTest` annotation overrides it correctly.
+- Tests write data to the real MySQL so a `@BeforeEach` cleanup is required to delete
+  saved cards between test runs — otherwise unique constraint violations occur on
+  re-runs.
+- `build.gradle.kts` was updated to detect Docker Desktop socket on Mac automatically
+  (for future developers) — but this did not fix the Testcontainers issue since the
+  problem is Testcontainers ignoring the configured socket.
+
+### Integration test decisions made
+- 5 integration tests covering: setup intent creation (lazy customer creation), card
+  save flow, ownership enforcement (404 on wrong tenant), webhook bad signature (400),
+  and role enforcement (403 for PM on tenant endpoint).
+- Uses Mockito `@MockBean` for `StripeClient` — no real Stripe API calls in integration
+  tests. Spring Boot test framework uses Mockito, not MockK.
+- `anyString()` from `org.mockito.ArgumentMatchers` used for matching — required because
+  Mockito matchers must be used consistently (can't mix with real values in same stub).
+
 ### What to mention in README
-- `./gradlew test` runs unit tests
-- 18 unit tests covering all critical payment paths
+- `./gradlew test` runs unit tests (18 tests, no external dependencies)
+- `./gradlew integrationTest` runs integration tests — requires `docker-compose up -d`
+  first (MySQL must be running). The existing `RentChargeGenerationIntegrationTest`
+  requires Testcontainers/Docker to be working and may fail on Mac due to a known
+  Testcontainers + Docker Desktop compatibility issue. `StripeIntegrationTest` connects
+  directly to MySQL and does not require Testcontainers.
+- Note the Testcontainers Docker Desktop issue in the README so reviewers understand
+  why only 5/6 integration tests pass locally.
 
 ---
 
