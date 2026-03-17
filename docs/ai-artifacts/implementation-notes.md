@@ -43,13 +43,28 @@ Running notes captured during implementation. Used to write the README and
 ## Commit 2 — Stripe dependency + config + StripeClient interface
 
 ### Pain points
-*(fill in as you go)*
+- `setOffSession()` in the Stripe SDK — our CLAUDE.md flagged this as needing
+  verification. Confirmed via another candidate's working code that `.setOffSession(true)`
+  (Boolean) works in this SDK version, not the enum `PaymentIntentCreateParams.OffSession.ONE_OFF`.
+  Updated our implementation accordingly.
+- `StripeConfig` needs `@ConfigurationProperties` AND `@Configuration` — the `@PostConstruct`
+  init method that sets `Stripe.apiKey` only runs if Spring manages the bean, so both
+  annotations are required.
 
 ### Decisions made
-*(fill in as you go)*
+- `StripeClientImpl` wraps all SDK calls in try/catch and rethrows as `StripeException`
+  with structured log.error before rethrowing — gives a clean domain exception boundary
+  and ensures Stripe errors are logged with context (customer ID, payment method ID, etc.)
+- `retrievePaymentMethod` does NOT call `.attach()` — Stripe auto-attaches the PaymentMethod
+  to the Customer when the frontend confirms the SetupIntent, because the SetupIntent was
+  created with a customer ID. Added a comment in code to prevent future engineers from
+  "fixing" this.
+- Both interface and implementation live in one file (`StripeClient.kt`) — keeps the
+  abstraction and its real implementation together since there is only ever one real impl.
 
 ### What to mention in README
-*(fill in as you go)*
+- `STRIPE_SECRET_KEY` env var required — set from Stripe dashboard test mode API keys
+- `STRIPE_WEBHOOK_SECRET` env var required — obtained by running `stripe listen` CLI command
 
 ---
 
