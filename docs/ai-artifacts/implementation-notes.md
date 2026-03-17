@@ -5,7 +5,7 @@ Running notes captured during implementation. Used to write the README and
 
 ---
 
-## Commit 1 — Migrations
+## Migration commit — V4 Stripe payment tables
 
 ### Pain points
 - jOOQ uses DDLDatabase which replays all migration SQL through an H2-based parser
@@ -40,7 +40,7 @@ Running notes captured during implementation. Used to write the README and
 
 ---
 
-## Commit 2 — Stripe dependency + config + StripeClient interface
+## Stripe dependency, StripeConfig, and StripeClient interface
 
 ### Pain points
 - `setOffSession()` in the Stripe SDK — our CLAUDE.md flagged this as needing
@@ -68,7 +68,7 @@ Running notes captured during implementation. Used to write the README and
 
 ---
 
-## Commit 3 — StripeModels and StripeDataAccess
+## StripeModels and StripeDataAccess
 
 ### Pain points
 - `expMonth` maps to `Byte` and `expYear` maps to `Short` in jOOQ — not both the same
@@ -91,47 +91,56 @@ Running notes captured during implementation. Used to write the README and
 
 ---
 
-## Commit 4 — Card management endpoints
+## Card management, payment initiation, webhook handler, refund endpoint
 
 ### Pain points
-*(fill in as you go)*
+- `STRIPE_SECRET_KEY` env var must be exported in the same terminal session that runs
+  `./gradlew bootRun`. Exporting it in a different tab means the app picks up the
+  `sk_test_placeholder` fallback from `application.yml` instead, causing a Stripe
+  `AuthenticationException: Invalid API Key provided` error. Always restart `bootRun`
+  after setting env vars.
+- The JWT token in curl commands gets corrupted when copy/pasted — duplicate characters
+  appear in the middle of the token. Use the `TOKEN=$(...)` shell variable pattern to
+  capture and reuse tokens without manual copy/paste.
 
 ### Decisions made
-*(fill in as you go)*
+- `createSetupIntent` passes `principal.email` for both email and name when creating
+  the Stripe customer lazily — the tenant model has first/last name but the principal
+  only has email. A future improvement would be to look up the tenant record to get
+  the full name, but for this exercise email is sufficient.
+- `SecurityConfig` updated to `permitAll()` the `/api/stripe/webhook` endpoint —
+  Stripe cannot send a JWT so this endpoint is authenticated via HMAC signature
+  verification instead of Spring Security.
+- Webhook handler uses `event.dataObjectDeserializer.getObject().orElse(null)` pattern
+  for deserializing Stripe event objects — the safe approach per Stripe SDK docs.
+- `handleRefund` determines full vs partial refund by comparing `charge.amountRefunded`
+  to `charge.amount` — full refund reverts rent charge to PENDING, partial refund
+  transitions to PARTIALLY_REFUNDED and leaves rent charge as PAID.
+
+### Sanity check results
+- End-to-end test confirmed working:
+  - `POST /api/cards/setup` with Alice's JWT returned a valid `seti_...` client secret
+  - Stripe dashboard confirmed Alice's Stripe customer was created lazily on first call
+  - Lazy customer creation working correctly — no customer existed before the first
+    card setup call, one was created and stored automatically
+
+### What to mention in README
+- `STRIPE_SECRET_KEY` must be set in the same shell that runs the app
+- `POST /api/cards/setup` creates a Stripe customer lazily on first call
+- Webhook endpoint `/api/stripe/webhook` is unauthenticated but HMAC-verified
+- Include the `TOKEN=$(...)` curl pattern in examples so readers don't hit the
+  copy/paste JWT corruption issue
+- Stripe CLI install: `brew install stripe/stripe-cli/stripe` then `stripe login`
+  — requires up-to-date Xcode Command Line Tools on Mac (`xcode-select --install`)
+- Stripe CLI confirmed working: `stripe customers list --limit 1` shows created customers
+- For local webhook testing: `stripe listen --forward-to localhost:8080/api/stripe/webhook`
+  — this gives you the `STRIPE_WEBHOOK_SECRET` (`whsec_...`) to set as an env var
 
 ---
 
-## Commit 5 — Payment initiation
 
-### Pain points
-*(fill in as you go)*
 
-### Decisions made
-*(fill in as you go)*
-
----
-
-## Commit 6 — Webhook handler
-
-### Pain points
-*(fill in as you go)*
-
-### Decisions made
-*(fill in as you go)*
-
----
-
-## Commit 7 — Refund endpoint
-
-### Pain points
-*(fill in as you go)*
-
-### Decisions made
-*(fill in as you go)*
-
----
-
-## Commit 8 — Tests
+## Tests
 
 ### Pain points
 *(fill in as you go)*
