@@ -68,13 +68,26 @@ Running notes captured during implementation. Used to write the README and
 
 ---
 
-## Commit 3 — StripeDataAccess
+## Commit 3 — StripeModels and StripeDataAccess
 
 ### Pain points
-*(fill in as you go)*
+- `expMonth` maps to `Byte` and `expYear` maps to `Short` in jOOQ — not both the same
+  type. This is because the DB uses `TINYINT` for `exp_month` and `SMALLINT` for
+  `exp_year`. The original code used `.toShort()` for both which caused a compile error.
+  Had to grep the generated `SavedCards.java` to find the exact types:
+  `EXP_MONTH → Byte`, `EXP_YEAR → Short`.
 
 ### Decisions made
-*(fill in as you go)*
+- `CardPayment` and `SavedCard` models store `expMonth`/`expYear` as `Int` — the
+  `Byte`/`Short` conversion only happens at the jOOQ boundary in `StripeDataAccess`,
+  keeping the domain model clean and easy to work with.
+- `insertCardPayment` sets `recordedBy = "SYSTEM"` to distinguish automated card
+  payments from manually recorded payments in the existing `payments` table.
+- `findActiveCardPaymentForCharge` checks for `INITIATED`, `PROCESSING`, or `SUCCEEDED`
+  statuses — this is the duplicate payment guard that prevents double-charging.
+
+### What to mention in README
+- Nothing new for this commit.
 
 ---
 
