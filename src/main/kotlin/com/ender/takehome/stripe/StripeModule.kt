@@ -40,9 +40,6 @@ class StripeModule(
     fun addCard(tenantId: Long, stripePaymentMethodId: String): SavedCard {
         val details = stripeClient.retrievePaymentMethod(stripePaymentMethodId)
         val isFirst = dataAccess.countCardsByTenantId(tenantId) == 0
-        if (isFirst) {
-            dataAccess.clearDefaultCards(tenantId)
-        }
         return dataAccess.saveSavedCard(
             SavedCard(
                 tenantId = tenantId,
