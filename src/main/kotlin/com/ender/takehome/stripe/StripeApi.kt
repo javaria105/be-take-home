@@ -3,6 +3,7 @@ package com.ender.takehome.stripe
 import com.ender.takehome.config.StripeConfig
 import com.ender.takehome.config.UserPrincipal
 import com.ender.takehome.dto.response.CursorPage
+import com.ender.takehome.tenant.TenantModule
 import com.stripe.exception.SignatureVerificationException
 import com.stripe.net.Webhook
 import jakarta.validation.Valid
@@ -88,6 +89,7 @@ class StripeApi(
     private val stripeModule: StripeModule,
     private val stripeConfig: StripeConfig,
     private val dataAccess: StripeDataAccess,
+    private val tenantModule: TenantModule,
 ) {
 
     private val log = LoggerFactory.getLogger(StripeApi::class.java)
@@ -99,8 +101,9 @@ class StripeApi(
     fun createSetupIntent(): SetupIntentResponse {
         val principal = UserPrincipal.current()
         val tenantId = principal.tenantId!!
-        // TODO: look up tenant name from DB for a more accurate Stripe customer name
-        val clientSecret = stripeModule.createSetupIntent(tenantId, principal.email, principal.email)
+        val tenant = tenantModule.getById(tenantId)
+        val fullName = "${tenant.firstName} ${tenant.lastName}"
+        val clientSecret = stripeModule.createSetupIntent(tenantId, principal.email, fullName)
         return SetupIntentResponse(clientSecret)
     }
 
