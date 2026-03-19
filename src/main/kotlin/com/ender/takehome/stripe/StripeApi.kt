@@ -205,13 +205,13 @@ class StripeApi(
 
         when (event.type) {
             "payment_intent.succeeded" -> {
-                val pi = event.dataObjectDeserializer.getObject()
-                    .orElse(null) as? com.stripe.model.PaymentIntent ?: return ResponseEntity.ok().build()
+                val pi = event.dataObjectDeserializer.deserializeUnsafe() as? com.stripe.model.PaymentIntent
+                    ?: return ResponseEntity.ok().build()
                 stripeModule.handlePaymentSucceeded(pi.id, pi.latestCharge)
             }
             "payment_intent.payment_failed" -> {
-                val pi = event.dataObjectDeserializer.getObject()
-                    .orElse(null) as? com.stripe.model.PaymentIntent ?: return ResponseEntity.ok().build()
+                val pi = event.dataObjectDeserializer.deserializeUnsafe() as? com.stripe.model.PaymentIntent
+                    ?: return ResponseEntity.ok().build()
                 stripeModule.handlePaymentFailed(
                     pi.id,
                     pi.lastPaymentError?.code,
@@ -219,13 +219,13 @@ class StripeApi(
                 )
             }
             "payment_intent.canceled" -> {
-                val pi = event.dataObjectDeserializer.getObject()
-                    .orElse(null) as? com.stripe.model.PaymentIntent ?: return ResponseEntity.ok().build()
+                val pi = event.dataObjectDeserializer.deserializeUnsafe() as? com.stripe.model.PaymentIntent
+                    ?: return ResponseEntity.ok().build()
                 stripeModule.handlePaymentCanceled(pi.id)
             }
             "charge.refunded" -> {
-                val charge = event.dataObjectDeserializer.getObject()
-                    .orElse(null) as? com.stripe.model.Charge ?: return ResponseEntity.ok().build()
+                val charge = event.dataObjectDeserializer.deserializeUnsafe() as? com.stripe.model.Charge
+                    ?: return ResponseEntity.ok().build()
                 val isFullRefund = charge.amountRefunded == charge.amount
                 stripeModule.handleRefund(charge.id, isFullRefund)
             }

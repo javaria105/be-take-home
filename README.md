@@ -367,6 +367,8 @@ The migrations create sample data: 1 property manager, 2 properties, 4 units, 3 
 
 **Card expiry handling**: The current implementation stores expiry dates but does not surface warnings or block payments on expired cards. Stripe handles this at the PaymentIntent level but surfacing it earlier improves UX.
 
+**Pin Stripe SDK version to match account API version**: The webhook handler uses `deserializeUnsafe()` because the Stripe account's API version (`2026-02-25.clover`) is newer than what `stripe-java:26.3.0` expects. `getObject()` silently returns empty on a version mismatch, causing all webhook handlers to silently no-op — payments would never transition out of PROCESSING. In production, the SDK version should be kept in sync with the account's API version so `getObject()` can be used safely.
+
 ## How I Used AI
 
 I used Claude (Anthropic) throughout this project as a pair programmer and design partner. Here's an honest account of how:
@@ -375,7 +377,7 @@ I used Claude (Anthropic) throughout this project as a pair programmer and desig
 
 **Code generation**: Claude generated initial versions of the main source files — `StripeDataAccess.kt`, `StripeModule.kt`, `StripeApi.kt`, and the test files. I reviewed each file before adding it to the repo, caught issues (incorrect jOOQ types, wrong Stripe SDK method signatures, missing error handling), and worked through fixes collaboratively.
 
-**Debugging**: Several non-obvious issues came up during implementation — the jOOQ `DROP CHECK` parser failure, the `expMonth`/`expYear` type mismatch (`Byte` vs `Short`), the `setOffSession` enum vs Boolean discrepancy, and a Testcontainers + Docker Desktop incompatibility on Apple Silicon. Claude helped diagnose each one systematically.
+**Debugging**: Several non-obvious issues came up during implementation — the jOOQ `DROP CHECK` parser failure, the `expMonth`/`expYear` type mismatch (`Byte` vs `Short`), the `setOffSession` enum vs Boolean discrepancy, a Testcontainers + Docker Desktop incompatibility on Apple Silicon, and a Stripe SDK vs account API version mismatch (`2026-02-25.clover` vs `stripe-java:26.3.0`) that caused `getObject()` to silently return empty on all webhook events. Claude helped diagnose each one systematically.
 
 **Test design**: Claude helped structure the unit tests to cover the critical payment paths — particularly the INITIATED → FAILED crash safety guarantee and webhook idempotency. The integration test approach (bypassing Testcontainers to use the running MySQL directly) came out of debugging the Docker Desktop issue together.
 
