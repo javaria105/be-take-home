@@ -65,7 +65,7 @@ class StripeClientImpl(private val stripeConfig: StripeConfig) : StripeClient {
         try {
             val params = SetupIntentCreateParams.builder()
                 .setCustomer(customerId)
-                .addPaymentMethodType("card") // ⚠️ VERIFY: confirm method name in your SDK version
+                .addPaymentMethodType("card")
                 .build()
             SetupIntent.create(params).clientSecret
         } catch (e: Exception) {
