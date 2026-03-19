@@ -86,7 +86,6 @@ class StripeModuleTest {
         every { stripeClient.retrievePaymentMethod("pm_test") } returns
             PaymentMethodDetails("pm_test", "visa", "4242", 12, 2027)
         every { dataAccess.countCardsByTenantId(1L) } returns 0
-        every { dataAccess.clearDefaultCards(1L) } just runs
         every { dataAccess.saveSavedCard(any()) } answers { firstArg() }
 
         val result = module.addCard(1L, "pm_test")

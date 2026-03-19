@@ -77,13 +77,6 @@ class StripeDataAccess(private val dsl: DSLContext) {
             .execute()
     }
 
-    fun clearDefaultCards(tenantId: Long) {
-        dsl.update(SAVED_CARDS)
-            .set(SAVED_CARDS.IS_DEFAULT, false)
-            .where(SAVED_CARDS.TENANT_ID.eq(tenantId))
-            .execute()
-    }
-
     fun countCardsByTenantId(tenantId: Long): Int =
         dsl.fetchCount(
             dsl.selectFrom(SAVED_CARDS)

@@ -178,8 +178,8 @@ Response format:
 - `GET  /api/rent-charges?leaseId={id}&status=PENDING` — Filter by status
 
 ### Manual Payments (PM only)
-- `GET  /api/manual-payments?rentChargeId={id}` — Get payments for a charge
-- `POST /api/manual-payments` — Record a manual payment
+- `GET  /api/payments?rentChargeId={id}` — Get payments for a charge
+- `POST /api/payments` — Record a manual payment
 
 ### Card Management (TENANT only)
 - `POST /api/cards/setup` — Create a Stripe SetupIntent, returns `clientSecret` for frontend card collection

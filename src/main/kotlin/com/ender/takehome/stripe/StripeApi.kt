@@ -8,7 +8,7 @@ import com.stripe.net.Webhook
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.Positive
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -90,6 +90,8 @@ class StripeApi(
     private val dataAccess: StripeDataAccess,
 ) {
 
+    private val log = LoggerFactory.getLogger(StripeApi::class.java)
+
     // --- Card management ---
 
     @PostMapping("/api/cards/setup")
@@ -97,6 +99,7 @@ class StripeApi(
     fun createSetupIntent(): SetupIntentResponse {
         val principal = UserPrincipal.current()
         val tenantId = principal.tenantId!!
+        // TODO: look up tenant name from DB for a more accurate Stripe customer name
         val clientSecret = stripeModule.createSetupIntent(tenantId, principal.email, principal.email)
         return SetupIntentResponse(clientSecret)
     }
@@ -226,7 +229,12 @@ class StripeApi(
             // Unknown events are silently ignored — always return 200 so Stripe stops retrying
         }
 
-        stripeModule.recordWebhookProcessed(event.id, event.type)
+        try {
+            stripeModule.recordWebhookProcessed(event.id, event.type)
+        } catch (e: Exception) {
+            // Duplicate webhook — UNIQUE constraint means already processed, safe to ignore
+            log.warn("Webhook event already recorded, likely duplicate: eventId={}", event.id)
+        }
         return ResponseEntity.ok().build()
     }
 }
